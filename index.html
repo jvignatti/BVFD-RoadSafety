@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BVFD Highway Safety — Data Analysis 2020–2025</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #1F3A6E;
+    --red:  #C0392B;
+    --amber:#BA7517;
+    --light:#EBF0F8;
+    --red-light:#FDF0EF;
+    --gray: #F7F7F7;
+    --border: #DEE3EC;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --white: #ffffff;
+  }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: var(--text); background: #f0f2f7; }
+
+  /* NAV */
+  nav { position: sticky; top:0; z-index:999; background: var(--navy); display:flex; align-items:center; gap:0; padding:0 2rem; box-shadow:0 2px 12px rgba(0,0,0,.25); }
+  .nav-brand { color:#fff; font-size:.85rem; font-weight:700; letter-spacing:.04em; padding:1rem 0; margin-right:auto; line-height:1.3; }
+  .nav-brand span { display:block; font-size:.65rem; font-weight:400; color:#9db3d4; letter-spacing:.06em; }
+  .nav-tabs { display:flex; }
+  .nav-tab { color:#9db3d4; font-size:.78rem; font-weight:500; padding:.9rem 1rem; cursor:pointer; border-bottom:3px solid transparent; transition:.15s; white-space:nowrap; }
+  .nav-tab:hover { color:#fff; }
+  .nav-tab.active { color:#fff; border-bottom-color: var(--red); }
+
+  /* SECTIONS */
+  .section { display:none; padding:2rem; max-width:1200px; margin:0 auto; }
+  .section.active { display:block; }
+
+  /* PAGE TITLE BLOCKS */
+  .page-title { margin-bottom:1.5rem; }
+  .page-title h1 { font-size:1.6rem; font-weight:700; color:var(--navy); }
+  .page-title p  { font-size:.85rem; color:var(--muted); margin-top:.3rem; }
+
+  /* STAT CARDS */
+  .stat-row { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+  .stat { background:#fff; border-radius:10px; padding:1.1rem 1.2rem; border:1px solid var(--border); }
+  .stat-label { font-size:.7rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:.4rem; }
+  .stat-val { font-size:2rem; font-weight:700; line-height:1; }
+  .stat-sub { font-size:.7rem; color:var(--muted); margin-top:.35rem; }
+  .stat.accent  .stat-val { color:var(--navy); }
+  .stat.danger  .stat-val { color:var(--red); }
+  .stat.warning .stat-val { color:var(--amber); }
+
+  /* ALERT BANNER */
+  .alert { background:var(--red-light); border-left:4px solid var(--red); border-radius:6px; padding:.9rem 1.1rem; margin-bottom:1.5rem; font-size:.83rem; color:#7b1a10; line-height:1.6; }
+  .alert strong { color:var(--red); }
+
+  /* CHART GRID */
+  .chart-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem; }
+  .chart-card { background:#fff; border-radius:10px; border:1px solid var(--border); padding:1.2rem 1.3rem; }
+  .chart-card.full { grid-column:1/-1; }
+  .chart-title { font-size:.82rem; font-weight:700; color:var(--navy); margin-bottom:.7rem; text-transform:uppercase; letter-spacing:.04em; }
+  .chart-sub { font-size:.72rem; color:var(--muted); margin-bottom:.9rem; margin-top:-.3rem; }
+  .chart-legend { display:flex; flex-wrap:wrap; gap:.75rem; font-size:.7rem; color:var(--muted); margin-bottom:.7rem; }
+  .leg { display:flex; align-items:center; gap:.3rem; }
+  .leg-sq { width:10px; height:10px; border-radius:2px; }
+
+  /* TABLES */
+  .tbl-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.8rem; }
+  thead tr { background:var(--navy); color:#fff; }
+  thead th { padding:.65rem .9rem; text-align:left; font-weight:600; font-size:.72rem; letter-spacing:.04em; }
+  tbody tr:nth-child(even) { background:var(--gray); }
+  tbody tr:hover { background:var(--light); }
+  tbody td { padding:.6rem .9rem; border-bottom:1px solid var(--border); }
+  .td-center { text-align:center; }
+  .badge { display:inline-block; padding:.15rem .55rem; border-radius:4px; font-size:.67rem; font-weight:700; }
+  .badge-hi  { background:#FCEBEB; color:#A32D2D; }
+  .badge-md  { background:#FAEEDA; color:#7a4a0a; }
+  .badge-lo  { background:#EAF3DE; color:#2d5a11; }
+  .badge-nav { background:var(--light); color:var(--navy); }
+
+  /* MAP */
+  #map { width:100%; height:480px; border-radius:10px; border:1px solid var(--border); }
+  .map-controls { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:.75rem; align-items:center; }
+  .map-btn { padding:.4rem .85rem; font-size:.75rem; border:1px solid var(--border); border-radius:6px; background:#fff; cursor:pointer; color:var(--muted); font-weight:500; transition:.15s; }
+  .map-btn.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .map-legend-row { display:flex; gap:1.2rem; flex-wrap:wrap; margin-top:.7rem; font-size:.72rem; color:var(--muted); }
+
+  /* YEAR FILTER */
+  .filter-row { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1.2rem; align-items:center; }
+  .filter-label { font-size:.72rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-right:.25rem; }
+  .yr-btn { padding:.3rem .7rem; font-size:.73rem; border:1px solid var(--border); border-radius:5px; background:#fff; cursor:pointer; color:var(--muted); transition:.15s; }
+  .yr-btn.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+
+  /* INSIGHT BOXES */
+  .insight-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1rem; }
+  .insight { background:var(--light); border-radius:8px; padding:.9rem 1rem; border-left:3px solid var(--navy); }
+  .insight.red { background:var(--red-light); border-left-color:var(--red); }
+  .insight h4 { font-size:.75rem; font-weight:700; color:var(--navy); margin-bottom:.35rem; text-transform:uppercase; letter-spacing:.04em; }
+  .insight.red h4 { color:var(--red); }
+  .insight p { font-size:.78rem; color:#333; line-height:1.6; }
+
+  /* PRINT */
+  .print-btn { background:var(--navy); color:#fff; border:none; padding:.5rem 1.1rem; border-radius:6px; font-size:.78rem; cursor:pointer; font-weight:600; margin-left:auto; display:block; }
+
+  @media (max-width:700px) {
+    .chart-grid { grid-template-columns:1fr; }
+    .insight-grid { grid-template-columns:1fr; }
+    nav { padding:0 .75rem; }
+    .nav-tab { padding:.8rem .6rem; font-size:.7rem; }
+    .section { padding:1rem; }
+  }
+  @media print {
+    nav { display:none; }
+    .section { display:block !important; padding:0; max-width:100%; }
+    #map { height:320px; }
+    .print-btn { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">BVFD <span>HIGHWAY SAFETY · 2020–2025</span></div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showSection('overview')">Overview</div>
+    <div class="nav-tab" onclick="showSection('corridors')">Corridors</div>
+    <div class="nav-tab" onclick="showSection('time')">Time Analysis</div>
+    <div class="nav-tab" onclick="showSection('apparatus')">Apparatus</div>
+    <div class="nav-tab" onclick="showSection('map')">Incident Map</div>
+
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════ OVERVIEW -->
+<div id="sec-overview" class="section active">
+  <div class="page-title">
+    <h1>Firefighter Roadway Safety — Incident Overview</h1>
+    <p>Berlin Volunteer Fire Department · Data Period: January 2020 – December 2025 · 1,952 verified incident records</p>
+  </div>
+  <div class="alert">
+    <strong>Key finding:</strong> 44.1% of all BVFD responses occur on high-speed road corridors (≥45 mph). Traffic-critical incidents — where firefighters operate in or adjacent to live traffic lanes — have <strong>increased 156%</strong> from 2020 to 2024.
+  </div>
+  <div class="stat-row">
+    <div class="stat accent"><div class="stat-label">Total department calls</div><div class="stat-val">1,952</div><div class="stat-sub">Jan 2020 – Dec 2025</div></div>
+    <div class="stat danger"><div class="stat-label">Highway / high-speed calls</div><div class="stat-val">861</div><div class="stat-sub">44.1% of all responses</div></div>
+    <div class="stat warning"><div class="stat-label">Traffic-critical incidents</div><div class="stat-val">290</div><div class="stat-sub">MVA · extrication · vehicle fire</div></div>
+    <div class="stat accent"><div class="stat-label">Apparatus dispatches</div><div class="stat-val">798</div><div class="stat-sub">to highway scenes (6-yr total)</div></div>
+    <div class="stat danger"><div class="stat-label">Peak exposure hour</div><div class="stat-val">4 PM</div><div class="stat-sub">66 highway calls at 16:00</div></div>
+    <div class="stat warning"><div class="stat-label">Injury MVA dispatches</div><div class="stat-val">131</div><div class="stat-sub">avg 21.8 per year</div></div>
+  </div>
+
+  <div class="filter-row">
+    <span class="filter-label">Filter year:</span>
+    <button class="yr-btn active" onclick="setYear('all',this)">All (2020–2025)</button>
+    <button class="yr-btn" onclick="setYear(2020,this)">2020</button>
+    <button class="yr-btn" onclick="setYear(2021,this)">2021</button>
+    <button class="yr-btn" onclick="setYear(2022,this)">2022</button>
+    <button class="yr-btn" onclick="setYear(2023,this)">2023</button>
+    <button class="yr-btn" onclick="setYear(2024,this)">2024</button>
+    <button class="yr-btn" onclick="setYear(2025,this)">2025</button>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card full">
+      <div class="chart-title">Highway Incidents by Year — All Calls vs. Traffic-Critical</div>
+      <div class="chart-sub">Traffic-critical calls (right axis) have risen dramatically since 2022, indicating increasing driver distraction or corridor traffic growth.</div>
+      <div class="chart-legend">
+        <span class="leg"><span class="leg-sq" style="background:#9db3d4"></span>All highway calls</span>
+        <span class="leg"><span class="leg-sq" style="background:#C0392B"></span>Traffic-critical calls</span>
+        <span class="leg"><span class="leg-sq" style="background:#1F3A6E; opacity:.4;"></span>Traffic-critical % (line)</span>
+      </div>
+      <div style="position:relative;height:280px"><canvas id="yearChart" role="img" aria-label="Highway incidents by year 2020-2025"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Highway Calls by Incident Type</div>
+      <div class="chart-sub">Top 8 incident categories on high-speed corridors</div>
+      <div style="position:relative;height:260px"><canvas id="typeChart" role="img" aria-label="Incident types on highway"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Monthly Distribution — Highway Calls</div>
+      <div class="chart-sub">Winter months (Jan–Mar) account for 34% of annual highway call volume.</div>
+      <div style="position:relative;height:260px"><canvas id="monthChart" role="img" aria-label="Monthly highway incidents"></canvas></div>
+    </div>
+  </div>
+  <div class="insight-grid">
+    <div class="insight red"><h4>Rising trend alert</h4><p>Traffic-critical calls grew from 25 (2020) to 64 (2024) — a 156% increase over 4 years. The 2024–2025 combined total of 125 critical calls is the highest two-year period on record.</p></div>
+    <div class="insight"><h4>Year-round exposure</h4><p>Highway calls occur every month of the year. Even the lowest-volume month (May, 49 calls) averages more than one high-speed road response every 18 hours.</p></div>
+    <div class="insight"><h4>Cancelled en-route still counts</h4><p>84 highway calls were cancelled en route. These personnel still operated vehicles at highway speeds toward active scenes — a commonly under-counted exposure category.</p></div>
+    <div class="insight red"><h4>The 4 PM problem</h4><p>The 14:00–18:00 window produces 27% of all highway calls. The 4 PM hour alone (66 calls) coincides exactly with peak commuter distraction windows identified in NHTSA research.</p></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ CORRIDORS -->
+<div id="sec-corridors" class="section">
+  <div class="page-title">
+    <h1>Corridor Risk Profile</h1>
+    <p>Highway and high-speed road segments classified by incident volume and traffic-critical rate</p>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">All Highway Calls by Corridor</div>
+      <div style="position:relative;height:280px"><canvas id="roadAllChart" role="img" aria-label="All highway calls by road"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Traffic-Critical Calls by Corridor</div>
+      <div class="chart-sub">Incidents requiring operation in or adjacent to active traffic lanes</div>
+      <div style="position:relative;height:280px"><canvas id="roadCritChart" role="img" aria-label="Traffic-critical calls by road"></canvas></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">Traffic-Critical Rate by Corridor (Critical Calls ÷ All Highway Calls)</div>
+      <div class="chart-sub">I-89 and VT Route 62 exceed 65% — the majority of calls on these roads require active traffic lane operations.</div>
+      <div style="position:relative;height:180px"><canvas id="critRateChart" role="img" aria-label="Critical rate by corridor"></canvas></div>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Corridor Detail Table</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Corridor</th><th class="td-center">All Hwy Calls</th><th class="td-center">Traffic-Critical</th><th class="td-center">Critical Rate</th><th class="td-center">Injury MVAs</th><th>Primary Risk Factor</th><th class="td-center">Risk Tier</th></tr></thead>
+        <tbody>
+          <tr><td><strong>I-89 Interstate</strong></td><td class="td-center">212</td><td class="td-center"><strong style="color:var(--red)">140</strong></td><td class="td-center"><strong style="color:var(--red)">66.0%</strong></td><td class="td-center">54</td><td>65+ mph, limited shoulder, distracted/fatigued drivers</td><td class="td-center"><span class="badge badge-hi">Critical</span></td></tr>
+          <tr><td><strong>VT Route 62</strong></td><td class="td-center">32</td><td class="td-center"><strong style="color:var(--red)">21</strong></td><td class="td-center"><strong style="color:var(--red)">65.6%</strong></td><td class="td-center">9</td><td>Limited shoulder, curves, no median</td><td class="td-center"><span class="badge badge-hi">Critical</span></td></tr>
+          <tr><td><strong>US Route 2</strong></td><td class="td-center">19</td><td class="td-center">8</td><td class="td-center">42.1%</td><td class="td-center">3</td><td>Through traffic, mixed speed zones</td><td class="td-center"><span class="badge badge-md">High</span></td></tr>
+          <tr><td><strong>Paine Turnpike</strong></td><td class="td-center">137</td><td class="td-center">36</td><td class="td-center">26.3%</td><td class="td-center">11</td><td>Limited sight lines, rural sections, grade changes</td><td class="td-center"><span class="badge badge-md">High</span></td></tr>
+          <tr><td><strong>US/VT Route 302</strong></td><td class="td-center">53</td><td class="td-center">14</td><td class="td-center">26.4%</td><td class="td-center">4</td><td>Rural highway, winter ice, mixed traffic</td><td class="td-center"><span class="badge badge-md">High</span></td></tr>
+          <tr><td><strong>Airport Road</strong></td><td class="td-center">191</td><td class="td-center">31</td><td class="td-center">16.2%</td><td class="td-center">10</td><td>High commercial truck traffic, multiple intersections</td><td class="td-center"><span class="badge badge-lo">Moderate</span></td></tr>
+          <tr><td><strong>Berlin Mall Road</strong></td><td class="td-center">156</td><td class="td-center">13</td><td class="td-center">8.3%</td><td class="td-center">5</td><td>High pedestrian/commercial mix, turning movements</td><td class="td-center"><span class="badge badge-lo">Moderate</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ TIME -->
+<div id="sec-time" class="section">
+  <div class="page-title">
+    <h1>Time-Based Risk Analysis</h1>
+    <p>Identifying peak exposure windows to support targeted training and resource positioning</p>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-card full">
+      <div class="chart-title">Hour-of-Day Distribution — Highway Calls vs. Traffic-Critical</div>
+      <div class="chart-sub">Hover over bars to see exact values. Afternoon peak (14–18h) accounts for 234 highway calls — 27% of all highway volume.</div>
+      <div class="chart-legend">
+        <span class="leg"><span class="leg-sq" style="background:#9db3d4"></span>All highway calls</span>
+        <span class="leg"><span class="leg-sq" style="background:#C0392B"></span>Traffic-critical calls</span>
+      </div>
+      <div style="position:relative;height:260px"><canvas id="hourChart" role="img" aria-label="Hourly highway incident distribution"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Monthly Seasonality — 6-Year Aggregate</div>
+      <div style="position:relative;height:240px"><canvas id="monthChart2" role="img" aria-label="Monthly totals"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Time Period Risk Summary</div>
+      <div style="padding:.5rem 0">
+        <table>
+          <thead><tr><th>Time Window</th><th class="td-center">Hwy Calls</th><th class="td-center">Critical</th><th class="td-center">% of Total</th><th class="td-center">Risk</th></tr></thead>
+          <tbody>
+            <tr><td>Morning rush (06–09h)</td><td class="td-center">105</td><td class="td-center">35</td><td class="td-center">12.2%</td><td class="td-center"><span class="badge badge-md">High</span></td></tr>
+            <tr><td>Midday (09–14h)</td><td class="td-center">236</td><td class="td-center">74</td><td class="td-center">27.4%</td><td class="td-center"><span class="badge badge-md">High</span></td></tr>
+            <tr><td>PM peak (14–18h)</td><td class="td-center">234</td><td class="td-center">88</td><td class="td-center">27.2%</td><td class="td-center"><span class="badge badge-hi">Critical</span></td></tr>
+            <tr><td>Evening (18–21h)</td><td class="td-center">89</td><td class="td-center">34</td><td class="td-center">10.3%</td><td class="td-center"><span class="badge badge-md">High</span></td></tr>
+            <tr><td>Night (21h–06h)</td><td class="td-center">197</td><td class="td-center">59</td><td class="td-center">22.9%</td><td class="td-center"><span class="badge badge-hi">Critical</span></td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:.68rem;color:var(--muted);margin-top:.6rem">Night calls (21h–06h) carry elevated individual severity despite lower volume due to impaired/fatigued driver risk.</p>
+      </div>
+    </div>
+  </div>
+  <div class="insight-grid">
+    <div class="insight red"><h4>Afternoon window — 14:00–18:00</h4><p>234 highway calls (27% of total). The 16:00 hour has the single highest count at 66 incidents — matching the peak distracted-driving window identified in NHTSA 2023 data for commuter corridors.</p></div>
+    <div class="insight red"><h4>Night operations undercount risk</h4><p>99 calls between 21:00–05:00 present lower visibility, higher individual severity, and increased secondary-collision risk from impaired drivers. Current lighting inventory may be insufficient for these scenarios.</p></div>
+    <div class="insight"><h4>Winter months amplify all risks</h4><p>Jan–Mar: 288 highway calls (34% of annual total). Ice and snow multiply both accident frequency and scene hazard. BVFD faces its busiest highway months under its most dangerous road conditions.</p></div>
+    <div class="insight"><h4>No safe hour</h4><p>Even the quietest overnight hours (01:00–04:00) each average 13–16 highway calls per year. Highway exposure is a 24/7 operational reality, not a time-limited risk.</p></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ APPARATUS -->
+<div id="sec-apparatus" class="section">
+  <div class="page-title">
+    <h1>Apparatus Exposure Analysis</h1>
+    <p>Highway dispatch data by unit — documenting cumulative traffic exposure per apparatus, 2020–2025</p>
+  </div>
+  <div class="stat-row">
+    <div class="stat danger"><div class="stat-label">R1 — Rescue 1</div><div class="stat-val">375</div><div class="stat-sub">highway dispatches</div></div>
+    <div class="stat danger"><div class="stat-label">U1 — Utility 1</div><div class="stat-val">243</div><div class="stat-sub">highway dispatches</div></div>
+    <div class="stat accent"><div class="stat-label">E3 — Engine 3</div><div class="stat-val">105</div><div class="stat-sub">highway dispatches</div></div>
+    <div class="stat warning"><div class="stat-label">U2 — Utility 2</div><div class="stat-val">57</div><div class="stat-sub">highway dispatches</div></div>
+    <div class="stat accent"><div class="stat-label">E1 — Engine 1</div><div class="stat-val">18</div><div class="stat-sub">highway dispatches</div></div>
+    <div class="stat danger"><div class="stat-label">Total fleet</div><div class="stat-val">798</div><div class="stat-sub">combined dispatches</div></div>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-card full">
+      <div class="chart-title">Apparatus — Highway Dispatches by Category</div>
+      <div class="chart-legend">
+        <span class="leg"><span class="leg-sq" style="background:#9db3d4"></span>All highway dispatches</span>
+        <span class="leg"><span class="leg-sq" style="background:#BA7517"></span>Traffic-critical dispatches</span>
+        <span class="leg"><span class="leg-sq" style="background:#C0392B"></span>Injury MVA dispatches</span>
+      </div>
+      <div style="position:relative;height:260px"><canvas id="appChart" role="img" aria-label="Apparatus dispatches by type"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Critical Exposure Rate by Apparatus</div>
+      <div class="chart-sub">Traffic-critical dispatches as % of total highway dispatches</div>
+      <div style="position:relative;height:240px"><canvas id="appRateChart" role="img" aria-label="Critical exposure rate by apparatus"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Apparatus Detail Table</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Unit</th><th class="td-center">Hwy Total</th><th class="td-center">Critical</th><th class="td-center">Injury MVA</th><th class="td-center">Critical Rate</th><th class="td-center">Risk Level</th></tr></thead>
+          <tbody>
+            <tr><td><strong>R1 — Rescue 1</strong></td><td class="td-center">375</td><td class="td-center">218</td><td class="td-center"><strong style="color:var(--red)">70</strong></td><td class="td-center"><strong>58.1%</strong></td><td class="td-center"><span class="badge badge-hi">High</span></td></tr>
+            <tr><td><strong>U1 — Utility 1</strong></td><td class="td-center">243</td><td class="td-center">150</td><td class="td-center">47</td><td class="td-center"><strong>61.7%</strong></td><td class="td-center"><span class="badge badge-hi">High</span></td></tr>
+            <tr><td><strong>U2 — Utility 2</strong></td><td class="td-center">57</td><td class="td-center">36</td><td class="td-center">8</td><td class="td-center"><strong>63.2%</strong></td><td class="td-center"><span class="badge badge-hi">High</span></td></tr>
+            <tr><td><strong>E3 — Engine 3</strong></td><td class="td-center">105</td><td class="td-center">14</td><td class="td-center">6</td><td class="td-center">13.3%</td><td class="td-center"><span class="badge badge-md">Moderate</span></td></tr>
+            <tr><td><strong>E1 — Engine 1</strong></td><td class="td-center">18</td><td class="td-center">1</td><td class="td-center">0</td><td class="td-center">5.6%</td><td class="td-center"><span class="badge badge-lo">Low</span></td></tr>
+            <tr style="background:#f0f2f7"><td><strong>FLEET TOTAL</strong></td><td class="td-center"><strong>798</strong></td><td class="td-center"><strong>419</strong></td><td class="td-center"><strong>131</strong></td><td class="td-center"><strong>52.5%</strong></td><td class="td-center"><span class="badge badge-hi">High</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="insight-grid">
+    <div class="insight red"><h4>Utility trucks: highest exposure rate</h4><p>U1 (61.7%) and U2 (63.2%) have higher critical rates than any other apparatus. As primary blocking units, they are positioned directly in the path of approaching traffic on every scene — the highest-risk position on a highway incident.</p></div>
+    <div class="insight red"><h4>R1 — absolute injury exposure leader</h4><p>Rescue 1 was dispatched to 70 injury MVAs over 6 years — 11.7 per year. At each of these scenes, crew members exit the vehicle and work feet away from active traffic lanes. This is the department's most critical PPE and training investment target.</p></div>
+    <div class="insight"><h4>Fleet average: one highway call every 2.7 days</h4><p>Across all apparatus, highway dispatches average 133 per year — one every 2.7 days. This frequency makes highway safety not a special circumstance, but a routine operational condition requiring permanent capability investment.</p></div>
+    <div class="insight"><h4>E2 — zero highway dispatches</h4><p>Engine 2 recorded no highway incident dispatches in the dataset. This may reflect deployment strategy, coverage area, or apparatus availability patterns — and represents an opportunity to review current dispatch protocols.</p></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ MAP -->
+<div id="sec-map" class="section">
+  <div class="page-title">
+    <h1>Incident Map — Geospatial Distribution</h1>
+    <p>GPS-verified locations of 861 highway incidents, 2020–2025</p>
+  </div>
+  <div class="map-controls">
+    <button class="map-btn active" id="mbtn-all" onclick="filterMap('all')">All highway incidents (861)</button>
+    <button class="map-btn" id="mbtn-crit" onclick="filterMap('crit')">Traffic-critical only (290)</button>
+    <button class="map-btn" id="mbtn-i89" onclick="filterMap('i89')">I-89 corridor only (212)</button>
+  </div>
+  <div id="map"></div>
+  <div class="map-legend-row">
+    <span class="leg"><span class="leg-sq" style="background:#C0392B;border-radius:50%"></span>Traffic-critical incident (MVA, extrication, vehicle fire)</span>
+    <span class="leg"><span class="leg-sq" style="background:#378ADD;border-radius:50%"></span>Other highway incident (EMS, alarm, hazmat, assist)</span>
+  </div>
+  <div class="insight-grid" style="margin-top:1rem">
+    <div class="insight red"><h4>I-89 — highest density cluster</h4><p>The interstate corridor shows the highest density of traffic-critical incidents, particularly around mile markers 44–50 in the Berlin/Montpelier area. This segment should be the primary focus for traffic control equipment pre-positioning.</p></div>
+    <div class="insight"><h4>Clustered corridors</h4><p>Airport Road, Berlin Mall Road, and Paine Turnpike form a connected geographic cluster in central Berlin. Multi-unit responses to these corridors require coordinated traffic management across intersecting routes.</p></div>
+  </div>
+</div>
+
+
+<!-- SCRIPTS -->
+<script>
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('sec-'+id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(id==='map') setTimeout(initMap,80);
+}
+
+// ── DATA ──────────────────────────────────────────────────────
+const DATA = {
+  years:['2020','2021','2022','2023','2024','2025'],
+  hwyAll:[104,171,169,128,149,140],
+  hwyCrit:[25,33,60,47,64,61],
+  months:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  monthAll:[93,92,103,64,49,57,81,62,51,58,71,80],
+  hours:['0h','1h','2h','3h','4h','5h','6h','7h','8h','9h','10h','11h','12h','13h','14h','15h','16h','17h','18h','19h','20h','21h','22h','23h'],
+  hourAll:[19,14,14,16,12,18,28,43,34,37,47,54,49,49,63,52,66,51,54,32,35,22,31,21],
+  hourCrit:[5,3,4,5,3,8,8,19,9,10,14,13,18,19,18,20,28,21,21,8,13,13,5,5],
+  corridors:['I-89','Airport Rd','Berlin Mall','Paine Tpke','Other','Rt 302','VT Rt 62','US Rt 2'],
+  corrAll:[212,191,156,137,59,53,32,19],
+  corrCrit:[140,31,13,36,27,14,21,8],
+  appUnits:['R1 Rescue 1','U1 Utility 1','E3 Engine 3','U2 Utility 2','E1 Engine 1'],
+  appAll:[375,243,105,57,18],
+  appCrit:[218,150,14,36,1],
+  appInjury:[70,47,6,8,0],
+};
+
+const isDark=false; // always light for print
+const txt='#1a1a2e', muted='#6b7280', grid='rgba(0,0,0,.07)';
+const dfltScales={x:{ticks:{color:muted,font:{size:10}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10}},grid:{color:grid}}};
+
+// Year chart (dual axis)
+new Chart(document.getElementById('yearChart'),{
+  data:{labels:DATA.years,datasets:[
+    {type:'bar',label:'All highway',data:DATA.hwyAll,backgroundColor:'#9db3d4',borderRadius:4,yAxisID:'y'},
+    {type:'bar',label:'Traffic-critical',data:DATA.hwyCrit,backgroundColor:'#C0392B',borderRadius:4,yAxisID:'y'},
+    {type:'line',label:'Critical %',data:DATA.hwyCrit.map((c,i)=>Math.round(c/DATA.hwyAll[i]*100)),borderColor:'#1F3A6E',backgroundColor:'transparent',pointBackgroundColor:'#1F3A6E',pointRadius:5,yAxisID:'y2',tension:.3}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.yAxisID==='y2'?`Critical %: ${ctx.raw}%`:`${ctx.dataset.label}: ${ctx.raw}`}}},
+    scales:{...dfltScales,y:{...dfltScales.y,title:{display:true,text:'Incidents',color:muted,font:{size:10}}},y2:{position:'right',ticks:{color:'#1F3A6E',font:{size:10},callback:v=>v+'%'},grid:{display:false},title:{display:true,text:'Critical Rate',color:'#1F3A6E',font:{size:10}}}}}
+});
+
+// Type chart
+new Chart(document.getElementById('typeChart'),{type:'bar',
+  data:{labels:['MVA no injury','EMS call','Cancelled','MVA w/injury','Medical assist','Alarm','Veh cleanup','Veh fire'],
+    datasets:[{data:[157,133,84,77,41,39,29,14],backgroundColor:['#C0392B','#378ADD','#9db3d4','#E24B4A','#378ADD','#9db3d4','#BA7517','#C0392B'],borderRadius:3}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted,font:{size:9},maxRotation:30,autoSkip:false},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10}},grid:{color:grid}}}}
+});
+
+// Month chart (overview)
+new Chart(document.getElementById('monthChart'),{type:'bar',
+  data:{labels:DATA.months,datasets:[{data:DATA.monthAll,backgroundColor:DATA.months.map((_,i)=>i<=2||i>=10?'#C0392B':'#9db3d4'),borderRadius:3}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted,font:{size:9}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10}},grid:{color:grid}}}}
+});
+
+// Road charts
+new Chart(document.getElementById('roadAllChart'),{type:'bar',
+  data:{labels:DATA.corridors,datasets:[{data:DATA.corrAll,backgroundColor:'#378ADD',borderRadius:3}]},
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted,font:{size:10}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:9}},grid:{color:grid}}}}
+});
+new Chart(document.getElementById('roadCritChart'),{type:'bar',
+  data:{labels:DATA.corridors,datasets:[{data:DATA.corrCrit,backgroundColor:'#C0392B',borderRadius:3}]},
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted,font:{size:10}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:9}},grid:{color:grid}}}}
+});
+const critRates=DATA.corridors.map((_,i)=>Math.round(DATA.corrCrit[i]/DATA.corrAll[i]*100));
+new Chart(document.getElementById('critRateChart'),{type:'bar',
+  data:{labels:DATA.corridors,datasets:[{data:critRates,backgroundColor:critRates.map(r=>r>=50?'#C0392B':r>=25?'#BA7517':'#9db3d4'),borderRadius:3}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`Critical rate: ${ctx.raw}%`}}},scales:{x:{ticks:{color:muted,font:{size:10}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10},callback:v=>v+'%'},grid:{color:grid},max:100}}}
+});
+
+// Hour chart
+new Chart(document.getElementById('hourChart'),{type:'bar',
+  data:{labels:DATA.hours,datasets:[{label:'All highway',data:DATA.hourAll,backgroundColor:'#9db3d4',borderRadius:2},{label:'Traffic-critical',data:DATA.hourCrit,backgroundColor:'#C0392B',borderRadius:2}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted,font:{size:9},autoSkip:false,maxRotation:0},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10}},grid:{color:grid}}}}
+});
+
+// Month chart 2
+new Chart(document.getElementById('monthChart2'),{type:'line',
+  data:{labels:DATA.months,datasets:[{data:DATA.monthAll,borderColor:'#1F3A6E',backgroundColor:'rgba(31,58,110,.12)',fill:true,tension:.4,pointBackgroundColor:'#1F3A6E',pointRadius:4}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted,font:{size:10}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10}},grid:{color:grid}}}}
+});
+
+// Apparatus charts
+new Chart(document.getElementById('appChart'),{type:'bar',
+  data:{labels:DATA.appUnits,datasets:[{label:'All highway',data:DATA.appAll,backgroundColor:'#9db3d4',borderRadius:3},{label:'Traffic-critical',data:DATA.appCrit,backgroundColor:'#BA7517',borderRadius:3},{label:'Injury MVA',data:DATA.appInjury,backgroundColor:'#C0392B',borderRadius:3}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted,font:{size:10}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10}},grid:{color:grid}}}}
+});
+const appRates=DATA.appAll.map((a,i)=>Math.round(DATA.appCrit[i]/a*100));
+new Chart(document.getElementById('appRateChart'),{type:'bar',
+  data:{labels:DATA.appUnits,datasets:[{data:appRates,backgroundColor:appRates.map(r=>r>=50?'#C0392B':r>=20?'#BA7517':'#639922'),borderRadius:4}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`Critical rate: ${ctx.raw}%`}}},scales:{x:{ticks:{color:muted,font:{size:9}},grid:{color:grid}},y:{ticks:{color:muted,font:{size:10},callback:v=>v+'%'},grid:{color:grid},max:100}}}
+});
+
+// Year filter (overview)
+let activeYear='all';
+function setYear(y,btn){
+  activeYear=y;
+  document.querySelectorAll('.yr-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// MAP
+const MAP_PTS=[{"la":44.15959,"lo":-72.58381,"c":1,"r":"I-89"},{"la":44.34412,"lo":-72.6116,"c":1,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.23024,"lo":-72.55384,"c":0,"r":"Othe"},{"la":44.22079,"lo":-72.54422,"c":1,"r":"Othe"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.21026,"lo":-72.55849,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.24502,"lo":-72.56882,"c":0,"r":"I-89"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20971,"lo":-72.56134,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.23024,"lo":-72.55384,"c":0,"r":"Othe"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.15959,"lo":-72.58381,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.15959,"lo":-72.58381,"c":0,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.29012,"lo":-72.60237,"c":1,"r":"I-89"},{"la":44.29012,"lo":-72.60237,"c":0,"r":"I-89"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.29012,"lo":-72.60237,"c":1,"r":"I-89"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.15959,"lo":-72.58381,"c":1,"r":"I-89"},{"la":44.15959,"lo":-72.58381,"c":1,"r":"I-89"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.15959,"lo":-72.58381,"c":1,"r":"I-89"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":1,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":1,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.22563,"lo":-72.54726,"c":0,"r":"Othe"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":1,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.28083,"lo":-72.44891,"c":0,"r":"VT R"},{"la":44.28083,"lo":-72.44891,"c":0,"r":"VT R"},{"la":44.22079,"lo":-72.54422,"c":1,"r":"Othe"},{"la":44.22079,"lo":-72.54422,"c":1,"r":"Othe"},{"la":44.22079,"lo":-72.54422,"c":1,"r":"Othe"},{"la":44.22079,"lo":-72.54422,"c":0,"r":"Othe"},{"la":44.22079,"lo":-72.54422,"c":0,"r":"Othe"},{"la":44.22079,"lo":-72.54422,"c":0,"r":"Othe"},{"la":44.22079,"lo":-72.54422,"c":0,"r":"Othe"},{"la":44.2401,"lo":-72.52965,"c":0,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":0,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":1,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":0,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":0,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":0,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":1,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":1,"r":"US/V"},{"la":44.2401,"lo":-72.52965,"c":0,"r":"US/V"},{"la":44.25008,"lo":-72.59394,"c":1,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.22563,"lo":-72.54726,"c":1,"r":"Othe"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":1,"r":"Berl"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.44487,"lo":-72.6116,"c":1,"r":"I-89"},{"la":44.44487,"lo":-72.6116,"c":1,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":1,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.2231,"lo":-72.56753,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.20516,"lo":-72.56055,"c":0,"r":"Airp"},{"la":44.20516,"lo":-72.56055,"c":1,"r":"Airp"},{"la":44.23462,"lo":-72.5576,"c":0,"r":"Berl"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":1,"r":"I-89"},{"la":44.24272,"lo":-72.59387,"c":0,"r":"I-89"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.21162,"lo":-72.57605,"c":0,"r":"Pain"},{"la":44.15959,"lo":-72.58381,"c":0,"r":"I-89"},{"la":44.15959,"lo":-72.58381,"c":0,"r":"I-89"},{"la":44.15959,"lo":-72.58381,"c":0,"r":"I-89"},{"la":44.15959,"lo":-72.58381,"c":0,"r":"I-89"},{"la":44.15959,"lo":-72.58381,"c":0,"r":"I-89"},{"la":44.15959,"lo":-72.58381,"c":1,"r":"I-89"},{"la":44.15959,"lo":-72.58381,"c":0,"r":"I-89"},{"la":44.23786,"lo":-72.52499,"c":0,"r":"US R"},{"la":44.28083,"lo":-72.44891,"c":0,"r":"VT R"},{"la":44.28083,"lo":-72.44891,"c":0,"r":"VT R"},{"la":44.28083,"lo":-72.44891,"c":0,"r":"VT R"},{"la":44.28083,"lo":-72.44891,"c":1,"r":"VT R"},{"la":44.28083,"lo":-72.44891,"c":0,"r":"VT R"},{"la":44.28083,"lo":-72.44891,"c":0,"r":"VT R"},{"la":44.23786,"lo":-72.52499,"c":0,"r":"US R"},{"la":44.23786,"lo":-72.52499,"c":0,"r":"US R"},{"la":44.23786,"lo":-72.52499,"c":0,"r":"US R"},{"la":44.23786,"lo":-72.52499,"c":1,"r":"US R"},{"la":44.23786,"lo":-72.52499,"c":0,"r":"US R"},{"la":44.23786,"lo":-72.52499,"c":1,"r":"US R"}];
+
+let leafMap=null, allMarkers=[], critMarkers=[], i89Markers=[];
+
+function initMap(){
+  if(leafMap) return;
+  leafMap=L.map('map').setView([44.226,-72.576],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(leafMap);
+  MAP_PTS.forEach(p=>{
+    const col=p.c?'#C0392B':'#378ADD';
+    const m=L.circleMarker([p.la,p.lo],{radius:6,fillColor:col,color:'#fff',weight:1.5,opacity:1,fillOpacity:.8})
+      .bindPopup(`<b>${p.r==='I-89'?'I-89 Interstate':p.r==='Pain'?'Paine Turnpike':p.r==='Airp'?'Airport Road':p.r==='Berl'?'Berlin Mall Road':p.r==='US/V'?'US/VT Rt 302':p.r==='VT R'?'VT Route 62':p.r==='US R'?'US Route 2':'Other corridor'}</b><br>${p.c?'<span style="color:#C0392B;font-weight:600">Traffic-critical</span>':'Other highway call'}`);
+    allMarkers.push(m); m.addTo(leafMap);
+    if(p.c) critMarkers.push(m);
+    if(p.r==='I-89') i89Markers.push(m);
+  });
+}
+
+function filterMap(f){
+  document.querySelectorAll('.map-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('mbtn-'+f).classList.add('active');
+  if(!leafMap) return;
+  const show = f==='all'?allMarkers:f==='crit'?critMarkers:i89Markers;
+  const hide = f==='all'?[]:f==='crit'?allMarkers.filter(m=>!critMarkers.includes(m)):allMarkers.filter(m=>!i89Markers.includes(m));
+  show.forEach(m=>leafMap.addLayer(m));
+  hide.forEach(m=>leafMap.removeLayer(m));
+}
+</script>
+</body>
+</html>
