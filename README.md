@@ -16,7 +16,7 @@ The system produces two primary outputs:
 | [`index.html`](./index.html) | Interactive 5-tab data report with live maps, charts, and corridor tables |
 | [`BVFD_Highway_Safety_Grant_Foundation.docx`](./docs/outputs/) | 28-page grant foundation paper with narrative, tables, and methodology |
 
-**Live report →** [View on GitHub Pages](https://jcv-bvfd.github.io/BVFD-RoadSafety/)
+**Live report →** [View on GitHub Pages](https://jvignatti.github.io/BVFD-RoadSafety/)
 *(Requires GitHub Pages to be enabled in repository Settings → Pages → Deploy from branch: `main`, folder: `/root`)*
 
 ---
